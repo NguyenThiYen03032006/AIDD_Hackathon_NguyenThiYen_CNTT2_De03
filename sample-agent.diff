@@ -1,0 +1,347 @@
+diff --git a/backend/src/main/java/com/fitslot/controller/BookingController.java b/backend/src/main/java/com/fitslot/controller/BookingController.java
+index a016d2e..56396b4 100644
+--- a/backend/src/main/java/com/fitslot/controller/BookingController.java
++++ b/backend/src/main/java/com/fitslot/controller/BookingController.java
+@@ -1,6 +1,7 @@
+ package com.fitslot.controller;
+ 
+ import com.fitslot.dto.CreateBookingRequest;
++import com.fitslot.dto.RescheduleBookingRequest;
+ import com.fitslot.model.Booking;
+ import com.fitslot.service.BookingService;
+ import java.util.List;
+@@ -19,8 +20,15 @@ public class BookingController {
+   }
+ 
+   @GetMapping
+-  public Map<String, List<Booking>> listBookings(@RequestParam(required = false) String status) {
+-    return Map.of("bookings", bookingService.listBookings(status));
++  public Map<String, List<Booking>> listBookings(
++      @RequestParam(required = false) String status,
++      @RequestParam(required = false) String category) {
++    return Map.of("bookings", bookingService.listBookings(status, category));
++  }
++
++  @GetMapping("/{id}")
++  public Map<String, Object> getBookingDetail(@PathVariable Long id) {
++    return bookingService.getBookingDetail(id);
+   }
+ 
+   @PostMapping
+@@ -28,4 +36,18 @@ public class BookingController {
+     Booking created = bookingService.createBooking(request);
+     return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("booking", created));
+   }
++
++  @PostMapping("/{id}/check-in")
++  public Map<String, Booking> checkInBooking(@PathVariable Long id) {
++    return Map.of("booking", bookingService.checkInBooking(id));
++  }
++
++  @PostMapping("/{id}/reschedule")
++  public Map<String, Object> rescheduleBooking(
++      @PathVariable Long id,
++      @RequestBody(required = false) RescheduleBookingRequest request) {
++    String newDate = request != null ? request.getNewDate() : null;
++    String newStartTime = request != null ? request.getNewStartTime() : null;
++    return bookingService.rescheduleBooking(id, newDate, newStartTime);
++  }
+ }
+diff --git a/backend/src/main/java/com/fitslot/dto/RescheduleBookingRequest.java b/backend/src/main/java/com/fitslot/dto/RescheduleBookingRequest.java
+new file mode 100644
+index 0000000..3dd44fb
+--- /dev/null
++++ b/backend/src/main/java/com/fitslot/dto/RescheduleBookingRequest.java
+@@ -0,0 +1,12 @@
++package com.fitslot.dto;
++
++public class RescheduleBookingRequest {
++  private String newDate;
++  private String newStartTime;
++
++  public String getNewDate() { return newDate; }
++  public void setNewDate(String newDate) { this.newDate = newDate; }
++
++  public String getNewStartTime() { return newStartTime; }
++  public void setNewStartTime(String newStartTime) { this.newStartTime = newStartTime; }
++}
+diff --git a/backend/src/main/java/com/fitslot/model/RescheduleLog.java b/backend/src/main/java/com/fitslot/model/RescheduleLog.java
+new file mode 100644
+index 0000000..fff5c91
+--- /dev/null
++++ b/backend/src/main/java/com/fitslot/model/RescheduleLog.java
+@@ -0,0 +1,61 @@
++package com.fitslot.model;
++
++import com.fasterxml.jackson.annotation.JsonFormat;
++import jakarta.persistence.*;
++import java.time.LocalDate;
++import java.time.LocalTime;
++
++@Entity
++@Table(name = "reschedule_logs")
++public class RescheduleLog {
++  @Id
++  @GeneratedValue(strategy = GenerationType.IDENTITY)
++  private Long id;
++
++  @Column(name = "booking_id", nullable = false)
++  private Long bookingId;
++
++  @Column(name = "old_date", nullable = false)
++  private LocalDate oldDate;
++
++  @JsonFormat(pattern = "HH:mm")
++  @Column(name = "old_start_time", nullable = false)
++  private LocalTime oldStartTime;
++
++  @Column(name = "new_date", nullable = false)
++  private LocalDate newDate;
++
++  @JsonFormat(pattern = "HH:mm")
++  @Column(name = "new_start_time", nullable = false)
++  private LocalTime newStartTime;
++
++  @Column(nullable = false)
++  private int fee;
++
++  @Column(name = "created_at", nullable = false)
++  private LocalDate createdAt;
++
++  public Long getId() { return id; }
++  public void setId(Long id) { this.id = id; }
++
++  public Long getBookingId() { return bookingId; }
++  public void setBookingId(Long bookingId) { this.bookingId = bookingId; }
++
++  public LocalDate getOldDate() { return oldDate; }
++  public void setOldDate(LocalDate oldDate) { this.oldDate = oldDate; }
++
++  public LocalTime getOldStartTime() { return oldStartTime; }
++  public void setOldStartTime(LocalTime oldStartTime) { this.oldStartTime = oldStartTime; }
++
++  public LocalDate getNewDate() { return newDate; }
++  public void setNewDate(LocalDate newDate) { this.newDate = newDate; }
++
++  public LocalTime getNewStartTime() { return newStartTime; }
++  public void setNewStartTime(LocalTime newStartTime) { this.newStartTime = newStartTime; }
++
++  public int getFee() { return fee; }
++  public void setFee(int fee) { this.fee = fee; }
++
++  public LocalDate getCreatedAt() { return createdAt; }
++  public void setCreatedAt(LocalDate createdAt) { this.createdAt = createdAt; }
++}
+diff --git a/backend/src/main/java/com/fitslot/repository/BookingRepository.java b/backend/src/main/java/com/fitslot/repository/BookingRepository.java
+index 1ebbd58..35954dd 100644
+--- a/backend/src/main/java/com/fitslot/repository/BookingRepository.java
++++ b/backend/src/main/java/com/fitslot/repository/BookingRepository.java
+@@ -7,7 +7,9 @@ import java.util.List;
+ import org.springframework.data.jpa.repository.JpaRepository;
+ 
+ public interface BookingRepository extends JpaRepository<Booking, Long> {
+-  List<Booking> findAllByOrderByStartTimeAscSessionDateAsc();
++  List<Booking> findAllByOrderBySessionDateAscStartTimeAscIdAsc();
+ 
+   List<Booking> findByTrainerIdAndSessionDateAndStatusIn(Long trainerId, LocalDate sessionDate, List<BookingStatus> statuses);
++
++  List<Booking> findByTrainerIdAndSessionDate(Long trainerId, LocalDate sessionDate);
+ }
+diff --git a/backend/src/main/java/com/fitslot/repository/RescheduleLogRepository.java b/backend/src/main/java/com/fitslot/repository/RescheduleLogRepository.java
+new file mode 100644
+index 0000000..efb216f
+--- /dev/null
++++ b/backend/src/main/java/com/fitslot/repository/RescheduleLogRepository.java
+@@ -0,0 +1,9 @@
++package com.fitslot.repository;
++
++import com.fitslot.model.RescheduleLog;
++import java.util.List;
++import org.springframework.data.jpa.repository.JpaRepository;
++
++public interface RescheduleLogRepository extends JpaRepository<RescheduleLog, Long> {
++  List<RescheduleLog> findByBookingIdOrderByIdAsc(Long bookingId);
++}
+diff --git a/backend/src/main/java/com/fitslot/service/BookingService.java b/backend/src/main/java/com/fitslot/service/BookingService.java
+index f4e3825..1207797 100644
+--- a/backend/src/main/java/com/fitslot/service/BookingService.java
++++ b/backend/src/main/java/com/fitslot/service/BookingService.java
+@@ -4,33 +4,43 @@ import com.fitslot.dto.CreateBookingRequest;
+ import com.fitslot.exception.ApiException;
+ import com.fitslot.model.Booking;
+ import com.fitslot.model.BookingStatus;
++import com.fitslot.model.ClassCategory;
++import com.fitslot.model.RescheduleLog;
+ import com.fitslot.model.Trainer;
+ import com.fitslot.repository.BookingRepository;
++import com.fitslot.repository.RescheduleLogRepository;
+ import com.fitslot.repository.TrainerRepository;
+ import java.time.LocalDate;
+ import java.time.LocalTime;
+ import java.time.format.DateTimeParseException;
+ import java.util.List;
++import java.util.Map;
+ import org.springframework.beans.factory.annotation.Value;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Service;
++import org.springframework.transaction.annotation.Transactional;
+ 
+ @Service
+ public class BookingService {
+   public static final LocalTime OPENING_TIME = LocalTime.of(6, 0);
+   public static final LocalTime CLOSING_TIME = LocalTime.of(22, 0);
++  public static final int MAX_RESCHEDULE_COUNT = 2;
++  public static final int MAX_RESCHEDULE_DAYS_LATER = 7;
+   private static final List<BookingStatus> ACTIVE_STATUSES = List.of(BookingStatus.BOOKED, BookingStatus.CHECKED_IN);
+ 
+   private final BookingRepository bookingRepository;
+   private final TrainerRepository trainerRepository;
++  private final RescheduleLogRepository rescheduleLogRepository;
+   private final String configuredToday;
+ 
+   public BookingService(
+       BookingRepository bookingRepository,
+       TrainerRepository trainerRepository,
++      RescheduleLogRepository rescheduleLogRepository,
+       @Value("${fitslot.today:2026-12-22}") String configuredToday) {
+     this.bookingRepository = bookingRepository;
+     this.trainerRepository = trainerRepository;
++    this.rescheduleLogRepository = rescheduleLogRepository;
+     this.configuredToday = configuredToday;
+   }
+ 
+@@ -74,12 +84,19 @@ public class BookingService {
+     return startA.isBefore(endB) && startB.isBefore(endA);
+   }
+ 
++  /** Reschedule fee by the NEW start time: before 12:00 -> 10%, 12:00-16:59 -> 20%, from 17:00 -> 30%. */
++  public static int reschedulePercent(LocalTime newStartTime) {
++    if (newStartTime.isBefore(LocalTime.of(12, 0))) return 10;
++    if (newStartTime.isBefore(LocalTime.of(17, 0))) return 20;
++    return 30;
++  }
++
+   public List<Trainer> listTrainers() {
+     return trainerRepository.findAllByOrderByIdAsc();
+   }
+ 
+   /** Sessions are listed by session date, then start time (earliest first), then id. */
+-  public List<Booking> listBookings(String statusFilter) {
++  public List<Booking> listBookings(String statusFilter, String categoryFilter) {
+     BookingStatus status = null;
+     if (statusFilter != null && !statusFilter.isEmpty()) {
+       try {
+@@ -88,15 +105,38 @@ public class BookingService {
+         throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status filter");
+       }
+     }
++    ClassCategory category = null;
++    if (categoryFilter != null && !categoryFilter.isEmpty()) {
++      try {
++        category = ClassCategory.valueOf(categoryFilter);
++      } catch (IllegalArgumentException ex) {
++        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid category filter");
++      }
++    }
+ 
+-    List<Booking> bookings = bookingRepository.findAllByOrderByStartTimeAscSessionDateAsc();
++    List<Booking> bookings = bookingRepository.findAllByOrderBySessionDateAscStartTimeAscIdAsc();
+     if (status != null) {
+       final BookingStatus targetStatus = status;
+       bookings = bookings.stream().filter(b -> b.getStatus() == targetStatus).toList();
+     }
++    if (category != null) {
++      final ClassCategory targetCategory = category;
++      bookings = bookings.stream().filter(b -> b.getTrainer().getCategory() == targetCategory).toList();
++    }
+     return bookings;
+   }
+ 
++  private Booking findBooking(Long bookingId) {
++    return bookingRepository.findById(bookingId)
++        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Booking not found"));
++  }
++
++  public Map<String, Object> getBookingDetail(Long bookingId) {
++    Booking booking = findBooking(bookingId);
++    List<RescheduleLog> history = rescheduleLogRepository.findByBookingIdOrderByIdAsc(bookingId);
++    return Map.of("booking", booking, "history", history);
++  }
++
+   private boolean trainerIsBusy(Trainer trainer, LocalDate date, LocalTime start) {
+     LocalTime end = start.plusMinutes(trainer.getSessionMinutes());
+     return bookingRepository.findByTrainerIdAndSessionDateAndStatusIn(trainer.getId(), date, ACTIVE_STATUSES).stream()
+@@ -130,4 +170,73 @@ public class BookingService {
+     booking.setStatus(BookingStatus.BOOKED);
+     return bookingRepository.save(booking);
+   }
++
++  public Booking checkInBooking(Long bookingId) {
++    Booking booking = bookingRepository.findById(bookingId).orElse(null);
++    if (booking == null || booking.getStatus() != BookingStatus.BOOKED) {
++      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED sessions can be checked in");
++    }
++    if (!booking.getSessionDate().equals(getToday())) {
++      throw new ApiException(HttpStatus.CONFLICT, "Check-in is only allowed on the session date");
++    }
++    booking.setStatus(BookingStatus.CHECKED_IN);
++    return bookingRepository.save(booking);
++  }
++
++  @Transactional
++  public Map<String, Object> rescheduleBooking(Long bookingId, String rawNewDate, String rawNewStartTime) {
++    Booking booking = findBooking(bookingId);
++    if (booking.getStatus() != BookingStatus.BOOKED) {
++      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED sessions can be rescheduled");
++    }
++    LocalDate today = getToday();
++    if (!booking.getSessionDate().isAfter(today)) {
++      throw new ApiException(HttpStatus.CONFLICT, "Reschedule at least 1 day before the session");
++    }
++    LocalDate newDate = parseStrictDate(rawNewDate, "newDate");
++    if (!newDate.isAfter(today)) {
++      throw new ApiException(HttpStatus.BAD_REQUEST, "newDate must be after today");
++    }
++    if (newDate.isAfter(booking.getSessionDate().plusDays(MAX_RESCHEDULE_DAYS_LATER))) {
++      throw new ApiException(HttpStatus.BAD_REQUEST, "newDate is at most 7 days after the current session date");
++    }
++    Trainer trainer = booking.getTrainer();
++    LocalTime newStartTime = parseStartTime(rawNewStartTime, "newStartTime", trainer.getSessionMinutes());
++    if (newDate.equals(booking.getSessionDate()) && newStartTime.equals(booking.getStartTime())) {
++      throw new ApiException(HttpStatus.BAD_REQUEST, "The new date and time are the same as the current ones");
++    }
++    if (booking.getRescheduleCount() >= MAX_RESCHEDULE_COUNT) {
++      throw new ApiException(HttpStatus.CONFLICT, "Maximum reschedule limit (2) reached");
++    }
++    LocalTime newEndTime = newStartTime.plusMinutes(trainer.getSessionMinutes());
++    boolean trainerBusy = bookingRepository.findByTrainerIdAndSessionDate(trainer.getId(), newDate).stream()
++        .filter(other -> !other.getId().equals(booking.getId()))
++        .anyMatch(other -> timesOverlap(newStartTime, newEndTime, other.getStartTime(), other.getEndTime()));
++    if (trainerBusy) {
++      throw new ApiException(HttpStatus.CONFLICT, "The trainer already has a session at the new time");
++    }
++
++    int percent = reschedulePercent(newStartTime);
++    int fee = Math.round(booking.getPrice() * percent / 100 / 1000) * 1000;
++    LocalDate oldDate = booking.getSessionDate();
++    LocalTime oldStartTime = booking.getStartTime();
++    booking.setSessionDate(newDate);
++    booking.setStartTime(newStartTime);
++    booking.setRescheduleCount(booking.getRescheduleCount() + 1);
++    booking.setRescheduleFee(booking.getRescheduleFee() + fee);
++    Booking saved = bookingRepository.save(booking);
++
++    RescheduleLog log = new RescheduleLog();
++    log.setBookingId(bookingId);
++    log.setOldDate(oldDate);
++    log.setOldStartTime(oldStartTime);
++    log.setNewDate(newDate);
++    log.setNewStartTime(newStartTime);
++    log.setFee(fee);
++    log.setCreatedAt(today);
++    rescheduleLogRepository.save(log);
++
++    List<RescheduleLog> history = rescheduleLogRepository.findByBookingIdOrderByIdAsc(bookingId);
++    return Map.of("booking", saved, "fee", fee, "history", history);
++  }
+ }
