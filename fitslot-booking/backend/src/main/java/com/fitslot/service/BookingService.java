@@ -89,7 +89,7 @@ public class BookingService {
       }
     }
 
-    List<Booking> bookings = bookingRepository.findAllByOrderByStartTimeAscSessionDateAsc();
+    List<Booking> bookings = bookingRepository.findAllByOrderBySessionDateAscStartTimeAscIdAsc();
     if (status != null) {
       final BookingStatus targetStatus = status;
       bookings = bookings.stream().filter(b -> b.getStatus() == targetStatus).toList();
