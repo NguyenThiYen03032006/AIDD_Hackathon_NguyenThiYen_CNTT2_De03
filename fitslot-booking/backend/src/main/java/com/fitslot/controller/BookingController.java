@@ -30,4 +30,9 @@ public class BookingController {
     Booking created = bookingService.createBooking(request);
     return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("booking", created));
   }
+
+  @PostMapping("/{id}/check-in")
+  public Map<String, Booking> checkInBooking(@PathVariable Long id) {
+    return Map.of("booking", bookingService.checkInBooking(id));
+  }
 }

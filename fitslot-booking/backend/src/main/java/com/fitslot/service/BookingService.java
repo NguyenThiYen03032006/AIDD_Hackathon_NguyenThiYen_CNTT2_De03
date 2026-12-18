@@ -144,4 +144,17 @@ public class BookingService {
     booking.setStatus(BookingStatus.BOOKED);
     return bookingRepository.save(booking);
   }
+
+  public Booking checkInBooking(Long id) {
+    Booking booking = bookingRepository.findById(id)
+        .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Booking not found"));
+    if (booking.getStatus() != BookingStatus.BOOKED) {
+      throw new ApiException(HttpStatus.CONFLICT, "Only BOOKED bookings can be checked in");
+    }
+    if (!booking.getSessionDate().equals(getToday())) {
+      throw new ApiException(HttpStatus.CONFLICT, "Can only check in on the session date");
+    }
+    booking.setStatus(BookingStatus.CHECKED_IN);
+    return bookingRepository.save(booking);
+  }
 }

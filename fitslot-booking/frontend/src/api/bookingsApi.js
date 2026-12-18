@@ -31,3 +31,11 @@ export async function createBooking(payload) {
     })
   );
 }
+
+export async function checkInBooking(id) {
+  return parseResponse(
+    await fetch(`/api/bookings/${id}/check-in`, {
+      method: "POST",
+    })
+  );
+}

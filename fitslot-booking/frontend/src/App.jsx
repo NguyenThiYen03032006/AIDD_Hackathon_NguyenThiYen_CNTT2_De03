@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createBooking, fetchBookings, fetchHealth, fetchTrainers } from "./api/bookingsApi";
+import { checkInBooking, createBooking, fetchBookings, fetchHealth, fetchTrainers } from "./api/bookingsApi";
 
 const INITIAL_FORM = {
   trainerId: "1",
@@ -65,6 +65,16 @@ export default function App() {
     refreshList(next);
   }
 
+  async function handleCheckIn(id) {
+    try {
+      const data = await checkInBooking(id);
+      setBanner({ type: "ok", text: `Đã check-in buổi #${data.booking.id}` });
+      await refreshList();
+    } catch (err) {
+      setBanner({ type: "err", text: err.message });
+    }
+  }
+
   return (
     <div>
       <h1>FitSlot</h1>
@@ -116,7 +126,7 @@ export default function App() {
         <table>
           <thead>
             <tr>
-              <th>ID</th><th>Huấn luyện viên</th><th>Loại</th><th>Học viên</th><th>Ngày</th><th>Giờ</th><th>Giá buổi</th><th>Trạng thái</th>
+              <th>ID</th><th>Huấn luyện viên</th><th>Loại</th><th>Học viên</th><th>Ngày</th><th>Giờ</th><th>Giá buổi</th><th>Trạng thái</th><th>Hành động</th>
             </tr>
           </thead>
           <tbody>
@@ -130,6 +140,13 @@ export default function App() {
                 <td>{booking.startTime} - {booking.endTime}</td>
                 <td>{money(booking.price)}</td>
                 <td>{STATUS_LABELS[booking.status] || booking.status}</td>
+                <td>
+                  {booking.status === "BOOKED" && booking.sessionDate === today && (
+                    <button type="button" className="secondary" onClick={() => handleCheckIn(booking.id)}>
+                      Check-in
+                    </button>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
