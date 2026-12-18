@@ -13,6 +13,7 @@ import com.fitslot.model.BookingStatus;
 import com.fitslot.model.ClassCategory;
 import com.fitslot.model.Trainer;
 import com.fitslot.repository.BookingRepository;
+import com.fitslot.repository.RescheduleLogRepository;
 import com.fitslot.repository.TrainerRepository;
 import java.lang.reflect.Proxy;
 import java.time.LocalDate;
@@ -39,7 +40,8 @@ class BookingServiceSortingTest {
     storedBookings = new ArrayList<>();
     BookingRepository repository = createPartTreeSortingProxy(storedBookings);
     TrainerRepository trainerRepository = mock(TrainerRepository.class);
-    bookingService = new BookingService(repository, trainerRepository, "2026-12-22");
+    bookingService = new BookingService(
+        repository, trainerRepository, mock(RescheduleLogRepository.class), "2026-12-22");
     mockMvc = MockMvcBuilders
         .standaloneSetup(new BookingController(bookingService))
         .setControllerAdvice(new GlobalExceptionHandler())

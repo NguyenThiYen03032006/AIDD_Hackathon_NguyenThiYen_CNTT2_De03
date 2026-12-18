@@ -15,6 +15,7 @@ import com.fitslot.model.BookingStatus;
 import com.fitslot.model.ClassCategory;
 import com.fitslot.model.Trainer;
 import com.fitslot.repository.BookingRepository;
+import com.fitslot.repository.RescheduleLogRepository;
 import com.fitslot.repository.TrainerRepository;
 import java.lang.reflect.Proxy;
 import java.time.LocalDate;
@@ -39,7 +40,8 @@ class BookingServiceCheckInTest {
     store = new LinkedHashMap<>();
     BookingRepository repository = createInMemoryBookingRepository(store);
     TrainerRepository trainerRepository = mock(TrainerRepository.class);
-    BookingService bookingService = new BookingService(repository, trainerRepository, CONFIGURED_TODAY.toString());
+    BookingService bookingService = new BookingService(
+        repository, trainerRepository, mock(RescheduleLogRepository.class), CONFIGURED_TODAY.toString());
     mockMvc = MockMvcBuilders
         .standaloneSetup(new BookingController(bookingService))
         .setControllerAdvice(new GlobalExceptionHandler())
@@ -106,7 +108,8 @@ class BookingServiceCheckInTest {
     customStore.put(20L, booking(20L, yogaTrainer, "Custom Today Booking", customToday, LocalTime.of(9, 0), BookingStatus.BOOKED));
 
     BookingRepository customRepo = createInMemoryBookingRepository(customStore);
-    BookingService customService = new BookingService(customRepo, mock(TrainerRepository.class), customToday.toString());
+    BookingService customService = new BookingService(
+        customRepo, mock(TrainerRepository.class), mock(RescheduleLogRepository.class), customToday.toString());
     MockMvc customMvc = MockMvcBuilders
         .standaloneSetup(new BookingController(customService))
         .setControllerAdvice(new GlobalExceptionHandler())

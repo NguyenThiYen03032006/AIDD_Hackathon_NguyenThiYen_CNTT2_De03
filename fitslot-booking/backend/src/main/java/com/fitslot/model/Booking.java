@@ -19,6 +19,7 @@ public class Booking {
   @Column(name = "member_name", nullable = false, length = 100)
   private String memberName;
 
+  @JsonFormat(pattern = "yyyy-MM-dd")
   @Column(name = "session_date", nullable = false)
   private LocalDate sessionDate;
 
@@ -49,6 +50,7 @@ public class Booking {
   @Column(name = "cancelled_by", length = 10)
   private CancelledBy cancelledBy;
 
+  @JsonFormat(pattern = "yyyy-MM-dd")
   @Column(name = "cancelled_date")
   private LocalDate cancelledDate;
 

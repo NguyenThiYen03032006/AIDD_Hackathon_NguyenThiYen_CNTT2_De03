@@ -29,6 +29,18 @@ CREATE TABLE bookings (
   CONSTRAINT fk_bookings_trainer FOREIGN KEY (trainer_id) REFERENCES trainers(id)
 );
 
+CREATE TABLE reschedule_logs (
+  id BIGINT AUTO_INCREMENT PRIMARY KEY,
+  booking_id BIGINT NOT NULL,
+  old_date DATE NOT NULL,
+  old_start_time TIME NOT NULL,
+  new_date DATE NOT NULL,
+  new_start_time TIME NOT NULL,
+  fee INT NOT NULL,
+  executed_date DATE NOT NULL,
+  CONSTRAINT fk_reschedule_logs_booking FOREIGN KEY (booking_id) REFERENCES bookings(id)
+);
+
 -- Default system date (FITSLOT_TODAY): 2026-12-22
 
 INSERT INTO trainers (id, name, category, session_price, session_minutes) VALUES
