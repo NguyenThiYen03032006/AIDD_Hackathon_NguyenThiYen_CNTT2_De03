@@ -39,3 +39,44 @@ export async function checkInBooking(id) {
     })
   );
 }
+
+export async function fetchBookingDetails(id) {
+  return parseResponse(await fetch(`/api/bookings/${id}`));
+}
+
+export async function rescheduleBooking(id, payload) {
+  return parseResponse(
+    await fetch(`/api/bookings/${id}/reschedule`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function cancelBooking(id, payload) {
+  return parseResponse(
+    await fetch(`/api/bookings/${id}/cancel`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    })
+  );
+}
+
+export async function confirmNoShow(id) {
+  return parseResponse(
+    await fetch(`/api/bookings/${id}/no-show`, {
+      method: "POST",
+    })
+  );
+}
+
+export async function fetchMonthlyReport(month) {
+  const params = new URLSearchParams();
+  if (month !== undefined && month !== null && month !== "") {
+    params.set("month", month);
+  }
+  const query = params.toString();
+  return parseResponse(await fetch(`/api/reports/monthly${query ? `?${query}` : ""}`));
+}
