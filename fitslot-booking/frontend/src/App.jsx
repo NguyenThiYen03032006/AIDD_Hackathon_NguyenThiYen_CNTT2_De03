@@ -27,7 +27,7 @@ export default function App() {
   const [trainers, setTrainers] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [filters, setFilters] = useState({ status: "" });
+  const [filters, setFilters] = useState({ status: "", classType: "" });
   const [banner, setBanner] = useState(null);
 
   async function refreshList(nextFilters = filters) {
@@ -103,6 +103,12 @@ export default function App() {
           <select value={filters.status} onChange={(e) => changeFilter("status", e.target.value)}>
             <option value="">Tất cả trạng thái</option>
             {Object.entries(STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+          <select value={filters.classType} onChange={(e) => changeFilter("classType", e.target.value)}>
+            <option value="">Tất cả loại lớp</option>
+            {Object.entries(CATEGORY_LABELS).map(([value, label]) => (
               <option key={value} value={value}>{label}</option>
             ))}
           </select>

@@ -14,9 +14,10 @@ export async function fetchTrainers() {
   return parseResponse(await fetch("/api/trainers"));
 }
 
-export async function fetchBookings({ status = "" } = {}) {
+export async function fetchBookings({ status = "", classType = "" } = {}) {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
+  if (classType) params.set("classType", classType);
   const query = params.toString();
   return parseResponse(await fetch(`/api/bookings${query ? `?${query}` : ""}`));
 }

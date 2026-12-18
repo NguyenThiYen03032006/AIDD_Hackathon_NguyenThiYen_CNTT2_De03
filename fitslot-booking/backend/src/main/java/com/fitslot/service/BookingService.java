@@ -4,6 +4,7 @@ import com.fitslot.dto.CreateBookingRequest;
 import com.fitslot.exception.ApiException;
 import com.fitslot.model.Booking;
 import com.fitslot.model.BookingStatus;
+import com.fitslot.model.ClassCategory;
 import com.fitslot.model.Trainer;
 import com.fitslot.repository.BookingRepository;
 import com.fitslot.repository.TrainerRepository;
@@ -78,21 +79,34 @@ public class BookingService {
     return trainerRepository.findAllByOrderByIdAsc();
   }
 
-  /** Sessions are listed by session date, then start time (earliest first), then id. */
-  public List<Booking> listBookings(String statusFilter) {
-    BookingStatus status = null;
-    if (statusFilter != null && !statusFilter.isEmpty()) {
-      try {
-        status = BookingStatus.valueOf(statusFilter);
-      } catch (IllegalArgumentException ex) {
-        throw new ApiException(HttpStatus.BAD_REQUEST, "Invalid status filter");
-      }
+  private static <E extends Enum<E>> E parseOptionalEnum(String rawValue, Class<E> enumType, String errorMessage) {
+    if (rawValue == null || rawValue.isEmpty()) {
+      return null;
     }
+    try {
+      return Enum.valueOf(enumType, rawValue);
+    } catch (IllegalArgumentException ex) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, errorMessage);
+    }
+  }
+
+  public List<Booking> listBookings(String statusFilter) {
+    return listBookings(statusFilter, null);
+  }
+
+  /** Sessions are listed by session date, then start time (earliest first), then id. */
+  public List<Booking> listBookings(String statusFilter, String classTypeFilter) {
+    BookingStatus status = parseOptionalEnum(statusFilter, BookingStatus.class, "Invalid status filter");
+    ClassCategory classCategory = parseOptionalEnum(classTypeFilter, ClassCategory.class, "Invalid classType filter");
 
     List<Booking> bookings = bookingRepository.findAllByOrderBySessionDateAscStartTimeAscIdAsc();
-    if (status != null) {
+    if (status != null || classCategory != null) {
       final BookingStatus targetStatus = status;
-      bookings = bookings.stream().filter(b -> b.getStatus() == targetStatus).toList();
+      final ClassCategory targetCategory = classCategory;
+      bookings = bookings.stream()
+          .filter(b -> targetStatus == null || b.getStatus() == targetStatus)
+          .filter(b -> targetCategory == null || b.getTrainer().getCategory() == targetCategory)
+          .toList();
     }
     return bookings;
   }
